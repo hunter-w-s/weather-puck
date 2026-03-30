@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1D9E75">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="WeatherPuck">
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="icon.svg">
+  <title>WeatherPuck</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: #F5F5F0;
+      color: #1A1A1A;
+      min-height: 100dvh;
+      padding: env(safe-area-inset-top, 16px) 16px env(safe-area-inset-bottom, 16px);
+    }
+    @media (prefers-color-scheme: dark) {
+      body { background: #1A1A18; color: #E8E6E0; }
+      .card { background: #2A2A28 !important; border-color: rgba(255,255,255,0.08) !important; }
+      .go-banner.go  { background: #04342C !important; }
+      .go-banner.nogo { background: #501313 !important; }
+      .go-label.go  { color: #9FE1CB !important; }
+      .go-label.nogo { color: #F7C1C1 !important; }
+      .go-sub.go    { color: #5DCAA5 !important; }
+      .go-sub.nogo  { color: #F09595 !important; }
+      .lightning-card.alert { background: #501313 !important; }
+      .no-data-inner { background: #2A2A28 !important; }
+      .pbar-bg { background: #333330 !important; }
+      code { background: #333330 !important; color: #E8E6E0 !important; }
+    }
+
+    .page { max-width: 480px; margin: 0 auto; padding-top: 12px; }
+
+    /* Status bar */
+    .status-bar { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+    .ble-dot { width: 8px; height: 8px; border-radius: 50%; background: #B4B2A9; flex-shrink: 0; transition: background 0.3s; }
+    .ble-dot.on { background: #1D9E75; }
+    .status-text { font-size: 13px; color: #888780; flex: 1; }
+    .last-update { font-size: 12px; color: #B4B2A9; }
+    .connect-btn {
+      font-size: 13px; padding: 6px 14px;
+      border: 0.5px solid rgba(0,0,0,0.15); border-radius: 8px;
+      background: white; color: #1A1A1A; cursor: pointer;
+      transition: background 0.15s;
+    }
+    .connect-btn:hover { background: #F1EFE8; }
+    .connect-btn:disabled { opacity: 0.5; cursor: default; }
+
+    /* Error */
+    .error-msg {
+      font-size: 13px; color: #791F1F; background: #FCEBEB;
+      border-radius: 8px; padding: 8px 12px; margin-bottom: 10px; display: none;
+    }
+
+    /* GO banner */
+    .go-banner {
+      border-radius: 14px; padding: 14px 16px;
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 12px; transition: background 0.3s;
+    }
+    .go-banner.go   { background: #E1F5EE; }
+    .go-banner.nogo { background: #FCEBEB; }
+    .go-label { font-size: 16px; font-weight: 600; }
+    .go-label.go   { color: #085041; }
+    .go-label.nogo { color: #791F1F; }
+    .go-sub { font-size: 12px; margin-top: 2px; }
+    .go-sub.go   { color: #0F6E56; }
+    .go-sub.nogo { color: #A32D2D; }
+    .go-badge {
+      font-size: 16px; font-weight: 600;
+      padding: 8px 16px; border-radius: 10px; flex-shrink: 0;
+    }
+    .go-badge.go   { background: #1D9E75; color: #E1F5EE; }
+    .go-badge.nogo { background: #E24B4A; color: #FCEBEB; }
+
+    /* Cards */
+    .card {
+      background: white; border-radius: 14px;
+      border: 0.5px solid rgba(0,0,0,0.08);
+      padding: 14px;
+    }
+    .met-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; position: relative; }
+    .met-label { font-size: 12px; color: #888780; margin-bottom: 4px; }
+    .met-value { font-size: 28px; font-weight: 500; line-height: 1.1; }
+    .met-trend { font-size: 12px; margin-top: 3px; color: #888780; }
+
+    /* Pressure */
+    .pressure-card { margin-bottom: 10px; }
+    .pressure-header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 4px; }
+    .pressure-value { font-size: 22px; font-weight: 500; margin-bottom: 10px; }
+    .pbar-bg { height: 5px; background: #F1EFE8; border-radius: 3px; overflow: hidden; margin-bottom: 4px; }
+    .pbar { height: 100%; background: #378ADD; border-radius: 3px; width: 50%; transition: width 0.5s; }
+    .pbar-labels { display: flex; justify-content: space-between; font-size: 10px; color: #B4B2A9; }
+
+    /* Lightning */
+    .lightning-card {
+      display: flex; align-items: center; justify-content: space-between;
+      transition: background 0.3s, border-color 0.3s;
+      border: 0.5px solid rgba(0,0,0,0.08);
+    }
+    .lightning-card.alert { background: #FCEBEB !important; border-color: #E24B4A !important; border-width: 1.5px; }
+    .lightning-label { font-size: 12px; color: #888780; margin-bottom: 4px; }
+    .lightning-card.alert .lightning-label { color: #A32D2D; }
+    .lightning-val { font-size: 18px; font-weight: 500; }
+    .lightning-card.alert .lightning-val { color: #791F1F; }
+    .lightning-sub { font-size: 11px; color: #B4B2A9; margin-top: 2px; }
+    .lightning-card.alert .lightning-sub { color: #A32D2D; }
+    .bolt-icon {
+      width: 40px; height: 40px; border-radius: 10px;
+      background: #FAEEDA; display: flex; align-items: center; justify-content: center;
+      font-size: 20px; flex-shrink: 0;
+    }
+    .lightning-card.alert .bolt-icon { background: #E24B4A; }
+
+    /* No data overlay */
+    .met-wrap { position: relative; }
+    .no-data {
+      position: absolute; inset: 0;
+      display: flex; align-items: center; justify-content: center;
+      z-index: 10; border-radius: 14px; backdrop-filter: blur(2px);
+    }
+    .no-data-inner {
+      background: white; border-radius: 12px; padding: 20px 28px;
+      text-align: center; border: 0.5px solid rgba(0,0,0,0.08);
+    }
+    .no-data-icon { font-size: 32px; margin-bottom: 8px; }
+    .no-data-text { font-size: 14px; color: #888780; }
+
+    /* Dev testing panel */
+    .dev-panel {
+      margin-top: 20px; background: white; border-radius: 14px;
+      border: 0.5px solid rgba(0,0,0,0.08); padding: 14px;
+    }
+    .dev-title { font-size: 12px; font-weight: 500; color: #888780; margin-bottom: 10px; letter-spacing: 0.05em; }
+    .dev-row { display: flex; gap: 8px; flex-wrap: wrap; }
+    .dev-btn {
+      font-size: 12px; padding: 5px 12px; border-radius: 6px;
+      border: 0.5px solid rgba(0,0,0,0.15); background: #F1EFE8;
+      color: #444441; cursor: pointer;
+    }
+    .dev-btn:hover { background: #D3D1C7; }
+
+    code { font-family: monospace; font-size: 12px; background: #F1EFE8; padding: 1px 5px; border-radius: 4px; }
+  </style>
+</head>
+<body>
+<div class="page">
+
+  <div class="status-bar">
+    <div class="ble-dot" id="ble-dot"></div>
+    <span class="status-text" id="status-text">Not connected</span>
+    <span class="last-update" id="last-update"></span>
+    <button class="connect-btn" id="connect-btn">Connect</button>
+  </div>
+
+  <div class="error-msg" id="error-msg"></div>
+
+  <div class="go-banner go" id="go-banner">
+    <div>
+      <div class="go-label go" id="go-label">Waiting for data...</div>
+      <div class="go-sub go" id="go-sub">Connect to WeatherPuck</div>
+    </div>
+    <div class="go-badge go" id="go-badge">GO</div>
+  </div>
+
+  <div class="met-wrap">
+    <div class="met-grid" id="met-grid" style="visibility:hidden;">
+      <div class="card">
+        <div class="met-label">Temperature</div>
+        <div class="met-value" id="val-temp">—</div>
+        <div class="met-trend" id="temp-trend"></div>
+      </div>
+      <div class="card">
+        <div class="met-label">Humidity</div>
+        <div class="met-value" id="val-humidity">—</div>
+        <div class="met-trend" id="hum-trend"></div>
+      </div>
+    </div>
+
+    <div class="card pressure-card">
+      <div class="pressure-header">
+        <div class="met-label">Pressure</div>
+        <div class="met-trend" id="pressure-trend">— steady</div>
+      </div>
+      <div class="pressure-value" id="val-pressure">—</div>
+      <div class="pbar-bg"><div class="pbar" id="pressure-bar"></div></div>
+      <div class="pbar-labels"><span>980</span><span>1013 std</span><span>1040</span></div>
+    </div>
+
+    <div class="card lightning-card" id="lightning-card">
+      <div>
+        <div class="lightning-label">Lightning</div>
+        <div class="lightning-val" id="lightning-val">Clear — no strikes</div>
+        <div class="lightning-sub" id="lightning-sub">—</div>
+      </div>
+      <div class="bolt-icon" id="bolt-icon">&#9889;</div>
+    </div>
+
+    <div class="no-data" id="no-data">
+      <div class="no-data-inner">
+        <div class="no-data-icon">&#x1F4F6;</div>
+        <div class="no-data-text">Tap Connect to find WeatherPuck</div>
+      </div>
+    </div>
+  </div>
+
+</div>
+  <script src="app.js"></script>
+</body>
+</html>
