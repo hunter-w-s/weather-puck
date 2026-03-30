@@ -39,6 +39,13 @@
 
     /* Status bar */
     .status-bar { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+    .battery-wrap { display: flex; align-items: center; gap: 4px; }
+    .battery-shell { width: 28px; height: 13px; border: 1.5px solid #B4B2A9; border-radius: 3px; position: relative; padding: 2px; }
+    .battery-shell::after { content: ''; position: absolute; right: -5px; top: 3px; width: 3px; height: 5px; background: #B4B2A9; border-radius: 0 2px 2px 0; }
+    .battery-fill { height: 100%; border-radius: 1px; background: #1D9E75; transition: width 0.5s, background 0.5s; }
+    .battery-fill.warn { background: #BA7517; }
+    .battery-fill.low  { background: #E24B4A; }
+    .battery-pct { font-size: 11px; color: #888780; min-width: 28px; }
     .ble-dot { width: 8px; height: 8px; border-radius: 50%; background: #B4B2A9; flex-shrink: 0; transition: background 0.3s; }
     .ble-dot.on { background: #1D9E75; }
     .status-text { font-size: 13px; color: #888780; flex: 1; }
@@ -156,6 +163,10 @@
     <div class="ble-dot" id="ble-dot"></div>
     <span class="status-text" id="status-text">Not connected</span>
     <span class="last-update" id="last-update"></span>
+    <div class="battery-wrap" id="battery-wrap" style="display:none;">
+      <div class="battery-shell"><div class="battery-fill" id="battery-fill"></div></div>
+      <span class="battery-pct" id="battery-pct">--%</span>
+    </div>
     <button class="connect-btn" id="connect-btn">Connect</button>
   </div>
 

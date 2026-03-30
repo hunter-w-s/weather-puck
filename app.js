@@ -3,6 +3,7 @@ const TEMP_UUID      = '12345678-1234-1234-1234-123456789001';
 const HUMIDITY_UUID  = '12345678-1234-1234-1234-123456789002';
 const PRESSURE_UUID  = '12345678-1234-1234-1234-123456789003';
 const LIGHTNING_UUID = '12345678-1234-1234-1234-123456789004';
+const BATTERY_UUID   = '12345678-1234-1234-1234-123456789005';
 const DEVICE_NAME    = 'WeatherPuck';
 
 let device = null;
@@ -16,6 +17,7 @@ let state = {
   humidity: 58,
   pressure: 1013.5,
   lightningKm: 0,
+  battery: 82,
   lastUpdate: new Date(),
   error: null,
 };
@@ -55,6 +57,7 @@ async function connectGatt() {
       setState({ pressure: p });
     });
     await subscribeChar(service, LIGHTNING_UUID, v => setState({ lightningKm: parseInt(v) || 0 }));
+    await subscribeChar(service, BATTERY_UUID,   v => setState({ battery: parseFloat(v) }));
   } catch (e) {
     setState({ connected: false, error: 'Connection failed: ' + e.message });
   }
@@ -144,6 +147,19 @@ function render() {
   document.getElementById('lightning-sub').textContent = 'Updated ' + secondsAgo(lastUpdate);
   document.getElementById('no-data').style.display     = (!connected || !hasData) ? 'flex' : 'none';
   document.getElementById('met-grid').style.visibility = hasData ? 'visible' : 'hidden';
+
+  // Battery
+  const batWrap = document.getElementById('battery-wrap');
+  const batFill = document.getElementById('battery-fill');
+  const batPct  = document.getElementById('battery-pct');
+  if (state.battery !== null && connected) {
+    batWrap.style.display = 'flex';
+    batFill.style.width   = state.battery.toFixed(0) + '%';
+    batPct.textContent    = state.battery.toFixed(0) + '%';
+    batFill.className     = 'battery-fill' + (state.battery < 20 ? ' low' : state.battery < 40 ? ' warn' : '');
+  } else {
+    batWrap.style.display = 'none';
+  }
 }
 
 // ── Sim ticker — strip this block when real ESP32 is connected ────────────────
@@ -153,6 +169,7 @@ setInterval(() => {
   state.temp     = parseFloat((72.4 + Math.sin(tick * 0.2) * 1.5).toFixed(1));
   state.humidity = parseFloat((58   + Math.sin(tick * 0.15) * 4).toFixed(0));
   state.pressure = parseFloat((1013.5 + Math.sin(tick * 0.08) * 1.2).toFixed(1));
+  state.battery    = parseFloat((82 - tick * 0.05).toFixed(0));
   state.lastUpdate = new Date();
   pressureHistory.push(state.pressure);
   if (pressureHistory.length > 10) pressureHistory.shift();
